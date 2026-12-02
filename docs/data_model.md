@@ -1,0 +1,143 @@
+# Data Model
+
+Star schema in the `marts` schema, built by dbt (Phase 4). All money is **CAD**, pre-tax.
+Dimensions are SCD Type 1 and use natural business keys; `date_key` is an integer `YYYYMMDD`.
+
+## ERD
+
+```mermaid
+erDiagram
+    dim_date ||--o{ fact_sales : "order_date_key"
+    dim_product ||--o{ fact_sales : sku
+    dim_customer ||--o{ fact_sales : customer_id
+    dim_store ||--o{ fact_sales : store_id
+    dim_discount_campaign ||--o{ fact_sales : campaign_id
+
+    fact_sales ||--o{ fact_returns : sales_line_id
+    dim_date ||--o{ fact_returns : "return_date_key"
+    dim_product ||--o{ fact_returns : sku
+    dim_store ||--o{ fact_returns : store_id
+
+    dim_date ||--o{ fact_inventory_snapshot : "snapshot_date_key"
+    dim_product ||--o{ fact_inventory_snapshot : sku
+    dim_store ||--o{ fact_inventory_snapshot : store_id
+
+    dim_date {
+        int date_key PK "YYYYMMDD"
+        date date
+        int year
+        int quarter
+        int month
+        text month_name
+        int iso_week
+        int day_of_week
+        bool is_weekend
+        text holiday_name "nullable: Black Friday, Valentine's, etc."
+    }
+    dim_product {
+        text sku PK
+        text product_name
+        text category "Watch, Ring, Necklace, Bracelet, Earrings"
+        text collection
+        text brand_name
+        text brand_tier "Entry luxury, Luxury, Haute"
+        numeric unit_cost
+        numeric msrp
+        int lead_time_days
+        date launch_date
+    }
+    dim_customer {
+        text customer_id PK
+        text segment "VIP, Regular, Occasional"
+        text city
+        text province
+        date first_purchase_date
+    }
+    dim_store {
+        text store_id PK
+        text store_name
+        text channel "Boutique, Online"
+        text city
+        text province
+        date opened_date
+    }
+    dim_discount_campaign {
+        text campaign_id PK "NONE = no campaign"
+        text campaign_name
+        text campaign_type "Seasonal, Clearance, Clienteling, None"
+        numeric discount_pct
+        date start_date
+        date end_date
+    }
+    fact_sales {
+        text sales_line_id PK
+        text order_id "degenerate dim"
+        int order_date_key FK
+        text sku FK
+        text customer_id FK
+        text store_id FK
+        text campaign_id FK
+        int quantity
+        numeric unit_price "list price at sale"
+        numeric unit_cost "cost at sale"
+        numeric discount_amount
+        numeric gross_sales
+        numeric net_revenue
+        numeric cogs
+        numeric gross_margin
+        bool is_discounted
+    }
+    fact_returns {
+        text return_id PK
+        text sales_line_id FK
+        int return_date_key FK
+        text sku FK
+        text store_id FK
+        int quantity_returned
+        numeric refund_amount
+        text return_reason
+    }
+    fact_inventory_snapshot {
+        int snapshot_date_key PK "week-ending Sunday"
+        text sku PK
+        text store_id PK
+        int units_on_hand
+        int units_received
+        int units_sold
+        bool is_stockout
+    }
+```
+
+## Tables: grain and keys
+
+| Table | Grain (one row per…) | Primary key | Notes |
+|---|---|---|---|
+| `dim_date` | calendar day | `date_key` | Covers the full data range. Holiday flags drive the seasonality analysis. |
+| `dim_product` | SKU | `sku` | Brand attributes are folded in (no `dim_brand`). Cost and MSRP are current values. |
+| `dim_customer` | customer | `customer_id` | `segment` is assigned at acquisition. RFM segments are derived later in Phase 5. Guest checkouts map to `customer_id = 'GUEST'`. |
+| `dim_store` | store | `store_id` | Online is modelled as one store with `channel = 'Online'`. |
+| `dim_discount_campaign` | campaign | `campaign_id` | A `NONE` row covers full-price sales, so `campaign_id` on the fact is never null. Ad-hoc staff discounts use `CLIENTELING`. |
+| `fact_sales` | order line (one SKU on one order) | `sales_line_id` | `order_id` is kept as a degenerate dimension. `unit_cost` is copied at time of sale. |
+| `fact_returns` | return line | `return_id` | Links back to the original sale line. `quantity_returned ≤` the sold quantity. |
+| `fact_inventory_snapshot` | SKU × store × week (week ending Sunday) | (`snapshot_date_key`, `sku`, `store_id`) | Closing stock plus that week's receipts and sales. |
+
+## Business definitions
+
+| Metric | Definition |
+|---|---|
+| **Gross sales** | `quantity × unit_price` (list price before discount) |
+| **Discount amount** | Money taken off list price on the line. Total discount amount = revenue lost to discounts. |
+| **Net revenue** | `gross_sales − discount_amount`. Excludes tax. |
+| **Net revenue after returns** | `net_revenue − refund_amount` (refunds dated on the return date) |
+| **COGS** | `quantity × unit_cost` |
+| **Gross margin** | `net_revenue − cogs` |
+| **Gross margin %** | `gross_margin / net_revenue` |
+| **Discount rate** | `discount_amount / gross_sales`. Must be between 0 and 1. |
+| **Return rate** | `units returned / units sold` (same period, by sale date) |
+| **Sell-through %** | `units_sold / (opening units_on_hand + units_received)` over the period |
+| **Days of cover** | `units_on_hand / avg daily units sold over the trailing 90 days`. 90 days because luxury SKUs sell slowly and shorter windows are noisy. Null when there were no sales in the window. |
+| **Stock-out** | `units_on_hand = 0` at the snapshot |
+| **Reorder flag** | `days_of_cover < lead_time_days + 14` (14-day safety buffer) |
+| **Overstock flag** | `days_of_cover > 180` |
+
+The reorder and overstock thresholds are starting assumptions. They will be revisited against the generated data in Phase 5.
