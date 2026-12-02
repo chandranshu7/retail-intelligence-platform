@@ -202,6 +202,14 @@ def main():
     order = np.lexsort((rng.random(len(d_i)), d_i))  # by day, random within day
     d_i, s_i, st_i, qty = d_i[order], s_i[order], st_i[order], qty[order]
 
+    # ---- returns decided up front so returned units go back on the shelf in the stock simulation.
+    # Online returns more; clearance is final sale; returned 1-30 days after sale, within the window.
+    c0 = camp_idx[d_i, s_i]
+    is_clear = (c0 >= 0) & (campaigns.campaign_type == "Clearance").to_numpy()[np.maximum(c0, 0)]
+    ret_day = d_i + rng.integers(1, 31, len(d_i))
+    is_ret = (rng.random(len(d_i)) < np.where(st_i == 3, 0.12, 0.05)) & ~is_clear & (ret_day < D)
+    q_ret = np.zeros(len(d_i), dtype=int)
+
     # ---- weekly inventory simulation; demand with no stock on hand is lost (stock-out)
     sundays = np.array([i for i, d in enumerate(days) if d.weekday() == 6])
     W = len(sundays)
@@ -219,6 +227,7 @@ def main():
         arrivals[launch_week[s], s] += initial[s]
     reorder_point = ew * (lead_weeks[:, None] + 2)
     reorder_qty = np.maximum(1, np.round(ew * 8)).astype(int)
+    restock = np.zeros((W + 1, n_sku, 4), dtype=int)  # returned units, by week they come back
 
     keep = np.ones(len(d_i), dtype=bool)
     lost_units = 0
@@ -238,13 +247,20 @@ def main():
             qty[i] = min(qty[i], on_hand[s, st])
             on_hand[s, st] -= qty[i]
             sold[s, st] += qty[i]
+            if is_ret[i]:
+                q_ret[i] = rng.integers(1, qty[i] + 1)
+                restock[week_of_day[ret_day[i]], s, st] += q_ret[i]
+        # ponytail: returns land at week end, so a unit returned mid-week is not resold until next week
+        returned = restock[w]
+        on_hand += returned
         if w == W:
             break  # trailing partial week: no snapshot
         live = np.flatnonzero(launch_week <= w)
         snaps.append(pd.DataFrame(dict(
             snapshot_date=days[sundays[w]], sku=np.repeat(products.sku.to_numpy()[live], 4),
             store_id=np.tile(STORES.store_id.to_numpy(), len(live)),
-            units_on_hand=on_hand[live].ravel(), units_received=received[live].ravel(), units_sold=sold[live].ravel(),
+            units_on_hand=on_hand[live].ravel(), units_received=received[live].ravel(),
+            units_returned=returned[live].ravel(), units_sold=sold[live].ravel(),
         )))
         on_order = arrivals[w + 1:].sum(0)
         need = (on_hand + on_order <= reorder_point) & (launch_week <= w)[:, None]
@@ -252,10 +268,12 @@ def main():
             arrivals[w + lead_weeks[s], s, st] += reorder_qty[s, st]
     inventory = pd.concat(snaps, ignore_index=True)
     d_i, s_i, st_i, qty = d_i[keep], s_i[keep], st_i[keep], qty[keep]
+    is_ret, ret_day, q_ret = is_ret[keep], ret_day[keep], q_ret[keep]
 
     # ---- group lines into orders (same day + store), ~12% of lines join the previous order
     o = np.lexsort((st_i, d_i))
     d_i, s_i, st_i, qty = d_i[o], s_i[o], st_i[o], qty[o]
+    is_ret, ret_day, q_ret = is_ret[o], ret_day[o], q_ret[o]
     first = np.r_[True, (d_i[1:] != d_i[:-1]) | (st_i[1:] != st_i[:-1])]
     order_no = np.cumsum(first | (rng.random(len(d_i)) < 0.88)) - 1
     n_orders = order_no[-1] + 1
@@ -317,13 +335,9 @@ def main():
         unit_price=msrp[s_i], unit_cost=cost[s_i], discount_amount=discount,
     ))
 
-    # ---- returns: online returns more; clearance is final sale; refunds within 30 days
-    is_clearance = np.isin(camp_id, campaigns.campaign_id[campaigns.campaign_type == "Clearance"])
-    p_ret = np.where(st_i == 3, 0.12, 0.05) * ~is_clearance
-    ret = np.flatnonzero(rng.random(len(d_i)) < p_ret)
-    ret_day = d_i[ret] + rng.integers(1, 31, len(ret))
-    ret, ret_day = ret[ret_day < D], ret_day[ret_day < D]
-    q_ret = np.where(qty[ret] > 1, rng.integers(1, qty[ret] + 1), 1)
+    # ---- returns table (decided before the stock simulation); refund pro-rated by quantity
+    ret = np.flatnonzero(is_ret)
+    ret_day, q_ret = ret_day[ret], q_ret[ret]
     returns = pd.DataFrame(dict(
         return_id=[f"R-{i:06d}" for i in range(1, len(ret) + 1)], sales_line_id=sales.sales_line_id.to_numpy()[ret],
         return_date=[days[d] for d in ret_day], sku=sales.sku.to_numpy()[ret], store_id=sales.store_id.to_numpy()[ret],

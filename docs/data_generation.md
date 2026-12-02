@@ -68,7 +68,8 @@ Volume lift = `1 + elasticity × discount_pct`, applied only to eligible SKUs du
 - **Sales:** demand on a SKU and store with zero stock on hand is **lost**. That's a stock-out, and the line is never recorded.
 - **Replenishment:** reviewed each Sunday. If on-hand plus on-order is at or below expected weekly demand × (lead-time weeks + 2), the store orders 8 weeks of demand (minimum 1). The order arrives `ceil(lead_time / 7)` weeks later and is counted in that week's `units_received`.
 - **Snapshots:** one per SKU and store, from the SKU's launch week onward. The first week (Dec 1–3, 2023) is partial. Nov 30, 2026 (a Monday) is simulated but has no snapshot.
-- **Returned units** are not restocked. They're assumed to go to inspection or refurbishment.
+- **Returned units go back into stock** at the same store. They are added at the end of the week the return happens, reported in `units_returned`, and can be resold from the following week.
+- **Stock balance:** closing on-hand = previous closing + received + returned − sold, for every SKU, store and week.
 
 ## Customers and orders
 - **Segments:** VIP 5%, Regular 35%, Occasional 60%, assigned at signup. Purchase frequency weights are 15 : 4 : 1.
@@ -81,6 +82,7 @@ Volume lift = `1 + elasticity × discount_pct`, applied only to eligible SKUs du
   - Otherwise, 85% go to a customer whose home store matches, and the rest to any customer.
 
 ## Returns
+- **Decided before the stock simulation** so returned units can be restocked. Only lines that actually sold can be returned.
 - **Return rate:** 5% of boutique lines and 12% of online lines. Clearance lines are final sale, so they're never returned.
 - **Timing:** returned 1–30 days after the sale. Returns that would land after 2026-11-30 are dropped.
 - **Refund:** the line's net amount, pro-rated by quantity returned.

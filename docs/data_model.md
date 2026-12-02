@@ -103,6 +103,7 @@ erDiagram
         text store_id PK
         int units_on_hand
         int units_received
+        int units_returned "customer returns restocked"
         int units_sold
         bool is_stockout
     }
@@ -119,7 +120,7 @@ erDiagram
 | `dim_discount_campaign` | campaign | `campaign_id` | A `NONE` row covers full-price sales, so `campaign_id` on the fact is never null. Ad-hoc staff discounts use `CLIENTELING`. |
 | `fact_sales` | order line (one SKU on one order) | `sales_line_id` | `order_id` is kept as a degenerate dimension. `unit_cost` is copied at time of sale. |
 | `fact_returns` | return line | `return_id` | Links back to the original sale line. `quantity_returned ≤` the sold quantity. |
-| `fact_inventory_snapshot` | SKU × store × week (week ending Sunday) | (`snapshot_date_key`, `sku`, `store_id`) | Closing stock plus that week's receipts and sales. |
+| `fact_inventory_snapshot` | SKU × store × week (week ending Sunday) | (`snapshot_date_key`, `sku`, `store_id`) | Closing stock plus that week's receipts, restocked customer returns and sales. Closing = previous closing + received + returned − sold. |
 
 ## Business definitions
 
@@ -134,7 +135,7 @@ erDiagram
 | **Gross margin %** | `gross_margin / net_revenue` |
 | **Discount rate** | `discount_amount / gross_sales`. Must be between 0 and 1. |
 | **Return rate** | `units returned / units sold` (same period, by sale date) |
-| **Sell-through %** | `units_sold / (opening units_on_hand + units_received)` over the period |
+| **Sell-through %** | `units_sold / (opening units_on_hand + units_received + units_returned)` over the period |
 | **Days of cover** | `units_on_hand / avg daily units sold over the trailing 90 days`. 90 days because luxury SKUs sell slowly and shorter windows are noisy. Null when there were no sales in the window. |
 | **Stock-out** | `units_on_hand = 0` at the snapshot |
 | **Reorder flag** | `days_of_cover < lead_time_days + 14` (14-day safety buffer) |

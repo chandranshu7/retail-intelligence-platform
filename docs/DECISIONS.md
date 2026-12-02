@@ -20,3 +20,4 @@
 | 16 | Campaign elasticities and eligibility rules not output | Publish them | Phase 5 must discover discount effects from the data, not read them |
 | 17 | Dirty records logged in `dirty_records.csv` | No log | Lets Phase 4 prove exactly which bad records tests caught |
 | 18 | Python venv `.venv` via `make setup` | Conda / system Python | Stdlib tool, no extra installer |
+| 19 | Returned units go back into stock (same store, end of return week); snapshot gets `units_returned` | Not restocked (inspection/refurb) | Product owner decision: returns are resellable stock |
