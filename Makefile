@@ -1,7 +1,13 @@
-include .env
+-include .env
 export
 
-.PHONY: up down psql data dbt test forecast all
+PY := .venv/bin/python
+
+.PHONY: setup up down psql data dbt test forecast all
+
+setup:
+	python3 -m venv .venv
+	$(PY) -m pip install -q -r requirements.txt
 
 up:
 	docker compose up -d --wait
@@ -12,7 +18,9 @@ down:
 psql:
 	psql "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
 
-data:     ; @echo "TODO: Phase 2/3"
+data:
+	$(PY) data_generation/generate.py
+	@echo "TODO: Phase 3 load into Postgres"
 dbt:      ; @echo "TODO: Phase 4"
 test:     ; @echo "TODO: Phase 8"
 forecast: ; @echo "TODO: Phase 6"

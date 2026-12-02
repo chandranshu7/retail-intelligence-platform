@@ -13,3 +13,10 @@
 | 9 | No hand-written DDL; dbt marts are the physical model | Separate DDL scripts | Avoid defining the schema twice |
 | 10 | `campaign_id = 'NONE'` row for full-price sales; `GUEST` customer for guest checkouts | Nullable FKs | Non-null FKs keep relationships tests and BI joins simple |
 | 11 | Days of cover on trailing 90-day sales; reorder if cover < lead time + 14d; overstock if > 180d | 28-day window, other thresholds | Slow-moving luxury SKUs make short windows noisy; thresholds revisited in Phase 5 |
+| 12 | Data window 2023-12-01 → 2026-11-30 (36 months) | Jan 2023 – Dec 2025 | "Next month" forecast is a genuine Dec 2026 forecast |
+| 13 | Medium scale: 300 SKUs, 15k customers, 4 stores, ~50k lines | Large (~200k lines) | Realistic for luxury, generates in ~1s, small CSVs, fast CI |
+| 14 | Holidays emitted as `holidays.csv` by the generator | Compute in SQL / dbt seed | Moving holidays (Mother's Day, Black Friday) are trivial in Python; single source of truth |
+| 15 | `first_purchase_date` derived in dbt from sales; raw customers carry `signup_date` | Generate it directly | Guarantees consistency with fact_sales |
+| 16 | Campaign elasticities and eligibility rules not output | Publish them | Phase 5 must discover discount effects from the data, not read them |
+| 17 | Dirty records logged in `dirty_records.csv` | No log | Lets Phase 4 prove exactly which bad records tests caught |
+| 18 | Python venv `.venv` via `make setup` | Conda / system Python | Stdlib tool, no extra installer |

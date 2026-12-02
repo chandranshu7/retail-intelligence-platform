@@ -15,10 +15,13 @@ Python 3.11+, Pandas, PostgreSQL 16, dbt-core + dbt-postgres, scikit-learn, Dock
 ## How to run
 ```bash
 cp .env.example .env
+make setup   # create .venv and install pinned Python deps
 make up      # start Postgres 16 (host port 5433)
+make data    # generate seeded synthetic CSVs into data_generation/output/
 make psql    # open a psql shell
 ```
-TODO: `make data`, `make dbt`, `make test`, `make forecast` (later phases).
+TODO: load into Postgres, `make dbt`, `make test`, `make forecast` (later phases).
+Data generation assumptions: [docs/data_generation.md](docs/data_generation.md).
 
 ## Architecture
 TODO
