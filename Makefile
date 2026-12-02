@@ -2,6 +2,8 @@
 export
 
 PY := .venv/bin/python
+DBT := .venv/bin/dbt
+DBT_ARGS := --project-dir dbt_project --profiles-dir dbt_project
 
 .PHONY: setup up down psql data dbt test forecast all
 
@@ -21,7 +23,10 @@ psql:
 data:
 	$(PY) data_generation/generate.py
 	$(PY) etl/load_raw.py
-dbt:      ; @echo "TODO: Phase 4"
+dbt:
+	$(DBT) build $(DBT_ARGS)
+	$(DBT) docs generate $(DBT_ARGS)
+
 test:     ; @echo "TODO: Phase 8"
 forecast: ; @echo "TODO: Phase 6"
 all: up data dbt test forecast

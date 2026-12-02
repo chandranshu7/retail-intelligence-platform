@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: stg_products
+    description: SKUs, typed. Category trimmed and title-cased; missing collection becomes 'Unknown'.
+    columns:
+      - name: sku
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Watch", "Ring", "Necklace", "Bracelet", "Earrings"]
+
+  - name: stg_customers
+    description: Customers, exact duplicate rows removed; missing city becomes 'Unknown'.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: stg_stores
+    description: Stores, typed. The online store is a store with channel 'Online'.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: stg_campaigns
+    description: Discount campaigns, typed. discount_pct is null for CLIENTELING (varies per line).
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+
+  - name: stg_holidays
+    description: Holiday dates, typed.
+    columns:
+      - name: holiday_date
+        data_tests: [unique, not_null]
+
+  - name: stg_sales
+    description: >
+      Every sales line, typed. Exact duplicate rows removed; missing customer_id replaced by GUEST
+      (flagged in is_customer_id_imputed). Rows that cannot be trusted carry dq_issue and are
+      excluded from the marts.
+    columns:
+      - name: sales_line_id
+        data_tests: [unique, not_null]
+      - name: order_date_raw
+        description: Original text value, kept for the audit trail.
+      - name: dq_issue
+        description: Null for trusted rows, otherwise the reason the row is quarantined.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["invalid_date", "future_date", "negative_quantity", "discount_exceeds_gross"]
+
+  - name: stg_returns
+    description: Return lines, typed and validated against the original sale. Untrusted rows carry dq_issue.
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+      - name: dq_issue
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["sale_not_found", "sale_rejected", "return_before_sale", "future_date", "return_exceeds_sold"]
+
+  - name: stg_inventory_snapshots
+    description: Weekly closing stock per SKU and store, typed.
+
+  - name: dq_rejected_records
+    description: Audit trail of every record quarantined by staging, with the reason. Never loaded into marts.
+    columns:
+      - name: record_id
+        data_tests: [not_null]

@@ -25,3 +25,10 @@
 | 21 | Reload = `CREATE IF NOT EXISTS` + `TRUNCATE` + `COPY`, one transaction | `DROP TABLE` + recreate; pandas `to_sql` | Rerun-safe without breaking dbt views that depend on raw; atomic; COPY is fast |
 | 22 | `psycopg` 3 as the Postgres driver | SQLAlchemy + pandas | Smallest dependency that does COPY; no ORM needed |
 | 23 | `dirty_records` also loaded into raw | Keep it as a CSV only | Lets Phase 4 join test failures to the injected-issue log in SQL |
+| 24 | dbt-core 1.12.7 + dbt-postgres 1.11.0 | dbt v2 (announced by the CLI as the new default) | Stack specifies dbt-core; 1.12.7 is the current dbt-core release on PyPI |
+| 25 | DQ policy — **fix**: dedupe exact duplicates, null `customer_id` → `GUEST`, trim/title-case category, null collection/city → `Unknown`. **Quarantine** (excluded from marts, listed in `staging.dq_rejected_records`): invalid/future dates, non-positive quantity, discount > gross, returns before sale | `abs()` negative quantities; quarantine everything | Fix only what is safely fixable; never guess unknowable values; keep an audit trail |
+| 26 | Returns whose sale was quarantined are quarantined too (`sale_rejected`) | Keep them as orphans | Keeps `fact_returns → fact_sales` relationship intact |
+| 27 | Schemas named exactly `staging`, `intermediate`, `marts` (overridden `generate_schema_name`) | dbt default `analytics_marts` | Clean names for Power BI |
+| 28 | `extract_date` dbt var (2026-11-30) defines "future" | `current_date` | Reproducible: results don't change depending on the day you run it |
+| 29 | Raw-source tests are severity `warn`; mart tests are `error`; failures stored in schema `dq_audit` | All errors | Raw is expected to be dirty; marts must be clean. Stored failures let us match caught rows to `raw.dirty_records` |
+| 30 | No dbt packages (composite uniqueness via expression in a `unique` test) | dbt_utils | One less dependency; nothing needed it |

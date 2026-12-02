@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_sales_lines
+    description: >
+      Trusted sales lines (dq_issue is null) with line-level metrics: gross_sales = qty × unit_price,
+      net_revenue = gross_sales − discount_amount, cogs = qty × unit_cost, gross_margin = net_revenue − cogs.
+    columns:
+      - name: sales_line_id
+        data_tests: [unique, not_null]
+
+  - name: int_customer_first_purchase
+    description: First trusted purchase date per named customer (guests excluded).
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]

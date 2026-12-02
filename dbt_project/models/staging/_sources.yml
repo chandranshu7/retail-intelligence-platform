@@ -1,0 +1,59 @@
+version: 2
+
+# Raw tables are loaded by etl/load_raw.py with every column as TEXT and contain deliberately
+# injected dirty records (see raw.dirty_records). Tests here are severity "warn": they are
+# expected to fire, and show what staging has to clean up.
+sources:
+  - name: raw
+    schema: raw
+    description: Raw CSV loads from the synthetic data generator. All columns TEXT, values untouched.
+    tables:
+      - name: products
+        description: One row per SKU.
+        columns:
+          - name: sku
+            data_tests: [unique, not_null]
+          - name: category
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["Watch", "Ring", "Necklace", "Bracelet", "Earrings"]
+                  config: {severity: warn}
+          - name: collection
+            data_tests:
+              - not_null: {config: {severity: warn}}
+      - name: customers
+        description: One row per customer (plus injected exact duplicates).
+        columns:
+          - name: customer_id
+            data_tests:
+              - unique: {config: {severity: warn}}
+              - not_null
+          - name: city
+            data_tests:
+              - not_null: {config: {severity: warn}}
+      - name: stores
+        description: Boutiques and the online store.
+      - name: campaigns
+        description: Discount campaigns, plus NONE (full price) and CLIENTELING (ad-hoc staff discounts).
+      - name: holidays
+        description: Holiday dates used for seasonality.
+      - name: sales
+        description: One row per order line (plus injected exact duplicates).
+        columns:
+          - name: sales_line_id
+            data_tests:
+              - unique: {config: {severity: warn}}
+              - not_null
+          - name: customer_id
+            data_tests:
+              - not_null: {config: {severity: warn}}
+      - name: returns
+        description: One row per return line.
+        columns:
+          - name: return_id
+            data_tests: [unique, not_null]
+      - name: inventory_snapshots
+        description: Weekly closing stock per SKU and store (week ending Sunday).
+      - name: dirty_records
+        description: Generator's log of every injected dirty record (table_name, record_id, issue).

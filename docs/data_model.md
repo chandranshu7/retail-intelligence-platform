@@ -142,3 +142,15 @@ erDiagram
 | **Overstock flag** | `days_of_cover > 180` |
 
 The reorder and overstock thresholds are starting assumptions. They will be revisited against the generated data in Phase 5.
+
+## Physical layout (dbt)
+
+| Schema | Built from | Materialization | Contents |
+|---|---|---|---|
+| `raw` | `etl/load_raw.py` | tables (all TEXT) | Source values as loaded, including dirty records |
+| `staging` | `dbt_project/models/staging` | views | Typed and cleaned `stg_*` models, plus `dq_rejected_records` (the quarantine audit trail) |
+| `intermediate` | `dbt_project/models/intermediate` | views | `int_sales_lines` (line metrics), `int_customer_first_purchase` |
+| `marts` | `dbt_project/models/marts` | tables | The star schema above, which is what Power BI connects to |
+| `dq_audit` | dbt `--store-failures` | tables | Rows that failed each dbt test |
+
+Data-quality policy: see DECISIONS.md #25. Every injected dirty record is matched to the dbt test that caught it in the Phase 4 verification.

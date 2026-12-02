@@ -10,3 +10,4 @@ dbt_project/logs/
 logs/
 .DS_Store
 *.pbix
+dbt_project/.user.yml

@@ -18,9 +18,11 @@ cp .env.example .env
 make setup   # create .venv and install pinned Python deps
 make up      # start Postgres 16 (host port 5433)
 make data    # generate seeded CSVs, then load them into the Postgres `raw` schema (rerun-safe)
+make dbt     # dbt build (models + tests) and dbt docs generate
 make psql    # open a psql shell
 ```
-TODO: `make dbt`, `make test`, `make forecast` (later phases).
+Browse dbt docs: `.venv/bin/dbt docs serve --project-dir dbt_project --profiles-dir dbt_project`.
+TODO: `make test`, `make forecast` (later phases).
 Data generation assumptions: [docs/data_generation.md](docs/data_generation.md).
 
 ## Architecture

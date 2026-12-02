@@ -1,0 +1,165 @@
+version: 2
+
+# Star schema (docs/data_model.md). All money in CAD, pre-tax.
+
+models:
+  - name: dim_date
+    description: One row per calendar day from the first sale to the extract date. date_key = YYYYMMDD.
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+      - name: day_of_week
+        description: ISO day of week, 1 = Monday … 7 = Sunday.
+      - name: holiday_name
+        description: Holiday on this date, if any (Black Friday, Valentine's Day, …).
+
+  - name: dim_product
+    description: One row per SKU. Brand attributes are folded in (no separate brand dimension).
+    columns:
+      - name: sku
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Watch", "Ring", "Necklace", "Bracelet", "Earrings"]
+      - name: brand_tier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Entry luxury", "Luxury", "Haute"]
+      - name: unit_cost
+        description: Current unit cost (CAD).
+        data_tests: [not_null]
+      - name: msrp
+        description: Current list price (CAD).
+        data_tests: [not_null]
+      - name: lead_time_days
+        description: Supplier lead time, used for reorder flags.
+
+  - name: dim_customer
+    description: One row per customer, plus a GUEST member for guest checkouts and missing IDs.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: segment
+        description: Segment assigned at acquisition.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["VIP", "Regular", "Occasional", "Guest"]
+      - name: first_purchase_date
+        description: First trusted purchase; null if the customer never bought.
+
+  - name: dim_store
+    description: One row per store. Online is modelled as a store with channel 'Online'.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Boutique", "Online"]
+
+  - name: dim_discount_campaign
+    description: One row per campaign, plus NONE (full price) and CLIENTELING (ad-hoc staff discounts).
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+      - name: campaign_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["None", "Clienteling", "Seasonal", "Clearance"]
+
+  - name: fact_sales
+    description: One row per trusted order line. order_id is a degenerate dimension.
+    columns:
+      - name: sales_line_id
+        data_tests: [unique, not_null]
+      - name: order_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: sku
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: sku}
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_id}
+      - name: campaign_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_discount_campaign'), field: campaign_id}
+      - name: quantity
+        data_tests: [not_null]
+      - name: gross_sales
+        description: quantity × unit_price (list price before discount).
+      - name: net_revenue
+        description: gross_sales − discount_amount. Excludes tax and returns.
+      - name: cogs
+        description: quantity × unit_cost (cost at time of sale).
+      - name: gross_margin
+        description: net_revenue − cogs.
+      - name: is_discounted
+        description: True when discount_amount > 0.
+
+  - name: fact_returns
+    description: One row per trusted return line, linked to the original sale.
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+      - name: sales_line_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('fact_sales'), field: sales_line_id}
+      - name: return_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: return_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Changed mind", "Gift return", "Sizing/fit", "Defect"]
+
+  - name: fact_inventory_snapshot
+    description: >
+      Weekly closing stock per SKU and store (week ending Sunday), with that week's receipts,
+      restocked customer returns and units sold. Closing = previous closing + received + returned − sold.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "snapshot_date_key || '-' || sku || '-' || store_id"
+    columns:
+      - name: snapshot_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: sku
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: sku}
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_id}
+      - name: is_stockout
+        description: True when units_on_hand = 0 at the snapshot.
