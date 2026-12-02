@@ -1,0 +1,149 @@
+// Retail Intelligence Platform: Power BI measures
+//
+// How to use: Power BI Desktop → DAX query view → paste this whole file → Run →
+// "Update model with changes" adds every measure to the model (each MEASURE is hosted on the
+// table named before the brackets). Table names assume the renames in bi/README.md.
+// Business definitions: docs/data_model.md. Fiscal year runs December–November.
+
+DEFINE
+    // ───────────── Sales (fact_sales) ─────────────
+    MEASURE 'fact_sales'[Gross Sales] = SUM ( fact_sales[gross_sales] )
+    MEASURE 'fact_sales'[Discount Amount] = SUM ( fact_sales[discount_amount] )
+    MEASURE 'fact_sales'[Net Revenue] = SUM ( fact_sales[net_revenue] )
+    MEASURE 'fact_sales'[COGS] = SUM ( fact_sales[cogs] )
+    MEASURE 'fact_sales'[Gross Margin] = SUM ( fact_sales[gross_margin] )
+    MEASURE 'fact_sales'[Gross Margin %] = DIVIDE ( [Gross Margin], [Net Revenue] )
+    MEASURE 'fact_sales'[Discount Rate] = DIVIDE ( [Discount Amount], [Gross Sales] )
+    MEASURE 'fact_sales'[Units Sold] = SUM ( fact_sales[quantity] )
+    MEASURE 'fact_sales'[Orders] = DISTINCTCOUNT ( fact_sales[order_id] )
+    MEASURE 'fact_sales'[Average Order Value] = DIVIDE ( [Net Revenue], [Orders] )
+    MEASURE 'fact_sales'[Active Customers] =
+        CALCULATE (
+            DISTINCTCOUNT ( fact_sales[customer_id] ),
+            KEEPFILTERS ( dim_customer[segment] <> "Guest" )
+        )
+    MEASURE 'fact_sales'[Discounted Sales Share] =
+        DIVIDE (
+            CALCULATE ( [Net Revenue], KEEPFILTERS ( fact_sales[is_discounted] = TRUE () ) ),
+            [Net Revenue]
+        )
+
+    // ───────────── Time intelligence (needs dim_date marked as date table on dim_date[date]) ─────────────
+    MEASURE 'fact_sales'[Net Revenue PY] =
+        CALCULATE ( [Net Revenue], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+    MEASURE 'fact_sales'[Net Revenue YoY %] =
+        DIVIDE ( [Net Revenue] - [Net Revenue PY], [Net Revenue PY] )
+    MEASURE 'fact_sales'[Gross Margin PY] =
+        CALCULATE ( [Gross Margin], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+    MEASURE 'fact_sales'[Gross Margin YoY %] =
+        DIVIDE ( [Gross Margin] - [Gross Margin PY], [Gross Margin PY] )
+    // Fiscal year ends 30 November. The year-end string is read in the model's locale.
+    MEASURE 'fact_sales'[Net Revenue FYTD] =
+        TOTALYTD ( [Net Revenue], dim_date[date], "11-30" )
+
+    // ───────────── Returns (fact_returns) ─────────────
+    MEASURE 'fact_returns'[Refunds] = SUM ( fact_returns[refund_amount] )
+    MEASURE 'fact_returns'[Units Returned] = SUM ( fact_returns[quantity_returned] )
+    MEASURE 'fact_returns'[Return Rate] = DIVIDE ( [Units Returned], [Units Sold] )
+    MEASURE 'fact_returns'[Net Revenue After Returns] = [Net Revenue] - [Refunds]
+
+    // ───────────── Discount campaigns (kpi_discount_campaign_impact) ─────────────
+    MEASURE 'kpi_discount_campaign_impact'[Lost Revenue to Discount] =
+        SUM ( kpi_discount_campaign_impact[lost_revenue_to_discount] )
+    MEASURE 'kpi_discount_campaign_impact'[Campaign Break-even Lift] =
+        DIVIDE (
+            SUM ( kpi_discount_campaign_impact[lost_revenue_to_discount] ),
+            SUM ( kpi_discount_campaign_impact[gross_margin] )
+        )
+    // Only campaigns whose lift could be measured (is_low_confidence = FALSE)
+    MEASURE 'kpi_discount_campaign_impact'[Measured Incremental Margin] =
+        CALCULATE (
+            SUM ( kpi_discount_campaign_impact[incremental_gross_margin] ),
+            KEEPFILTERS ( kpi_discount_campaign_impact[is_low_confidence] = FALSE () )
+        )
+
+    // ───────────── Inventory history (fact_inventory_snapshot, weekly) ─────────────
+    // Semi-additive: closing stock on the last snapshot date in the selected period
+    MEASURE 'fact_inventory_snapshot'[Units On Hand] =
+        CALCULATE (
+            SUM ( fact_inventory_snapshot[units_on_hand] ),
+            LASTDATE ( fact_inventory_snapshot[snapshot_date] )
+        )
+    MEASURE 'fact_inventory_snapshot'[Stock-out Rate] =
+        DIVIDE (
+            CALCULATE ( COUNTROWS ( fact_inventory_snapshot ), KEEPFILTERS ( fact_inventory_snapshot[is_stockout] = TRUE () ) ),
+            COUNTROWS ( fact_inventory_snapshot )
+        )
+    // Sell-through = sold / (opening stock + received + returned) over the selected weeks.
+    // Opening stock = closing stock of the week before the first selected week.
+    MEASURE 'fact_inventory_snapshot'[Sell-through %] =
+        VAR FirstWeek = MIN ( fact_inventory_snapshot[snapshot_date] )
+        VAR Opening =
+            CALCULATE (
+                SUM ( fact_inventory_snapshot[units_on_hand] ),
+                REMOVEFILTERS ( dim_date ),
+                fact_inventory_snapshot[snapshot_date] = FirstWeek - 7
+            )
+        VAR Inflow =
+            SUM ( fact_inventory_snapshot[units_received] ) + SUM ( fact_inventory_snapshot[units_returned] )
+        RETURN
+            DIVIDE ( SUM ( fact_inventory_snapshot[units_sold] ), Opening + Inflow )
+
+    // ───────────── Current inventory position (kpi_inventory_status, latest week) ─────────────
+    MEASURE 'kpi_inventory_status'[Stock at Cost] = SUM ( kpi_inventory_status[inventory_value_at_cost] )
+    MEASURE 'kpi_inventory_status'[Overstock at Cost] =
+        CALCULATE ( [Stock at Cost], KEEPFILTERS ( kpi_inventory_status[is_overstock] = TRUE () ) )
+    MEASURE 'kpi_inventory_status'[Overstock Share of Capital] = DIVIDE ( [Overstock at Cost], [Stock at Cost] )
+    MEASURE 'kpi_inventory_status'[Stock-outs with Demand] =
+        CALCULATE ( COUNTROWS ( kpi_inventory_status ), KEEPFILTERS ( kpi_inventory_status[is_stockout_with_demand] = TRUE () ) )
+    MEASURE 'kpi_inventory_status'[Reorder Flags] =
+        CALCULATE ( COUNTROWS ( kpi_inventory_status ), KEEPFILTERS ( kpi_inventory_status[is_reorder] = TRUE () ) )
+    MEASURE 'kpi_inventory_status'[Overstock Flags] =
+        CALCULATE ( COUNTROWS ( kpi_inventory_status ), KEEPFILTERS ( kpi_inventory_status[is_overstock] = TRUE () ) )
+    MEASURE 'kpi_inventory_status'[Days of Cover] =
+        DIVIDE (
+            SUM ( kpi_inventory_status[units_on_hand] ),
+            SUM ( kpi_inventory_status[units_sold_182d] ) / 182
+        )
+
+    // ───────────── Product performance (kpi_product_performance) ─────────────
+    MEASURE 'kpi_product_performance'[Underperforming SKUs] =
+        CALCULATE ( COUNTROWS ( kpi_product_performance ), KEEPFILTERS ( kpi_product_performance[is_underperformer] = TRUE () ) )
+    MEASURE 'kpi_product_performance'[Underperformer Stock at Cost] =
+        CALCULATE (
+            SUM ( kpi_product_performance[inventory_value_at_cost] ),
+            KEEPFILTERS ( kpi_product_performance[is_underperformer] = TRUE () )
+        )
+    MEASURE 'kpi_product_performance'[Underperformer Revenue Share] =
+        DIVIDE (
+            CALCULATE (
+                SUM ( kpi_product_performance[net_revenue_365d] ),
+                KEEPFILTERS ( kpi_product_performance[is_underperformer] = TRUE () )
+            ),
+            SUM ( kpi_product_performance[net_revenue_365d] )
+        )
+
+    // ───────────── Forecast (forecast_monthly_revenue, forecast_model_metrics) ─────────────
+    MEASURE 'forecast_monthly_revenue'[Actual Revenue] =
+        CALCULATE ( SUM ( forecast_monthly_revenue[actual] ), KEEPFILTERS ( forecast_monthly_revenue[kind] = "actual" ) )
+    MEASURE 'forecast_monthly_revenue'[Backtest Prediction] =
+        CALCULATE ( SUM ( forecast_monthly_revenue[predicted] ), KEEPFILTERS ( forecast_monthly_revenue[kind] = "backtest" ) )
+    MEASURE 'forecast_monthly_revenue'[Next Month Forecast] =
+        CALCULATE ( SUM ( forecast_monthly_revenue[predicted] ), KEEPFILTERS ( forecast_monthly_revenue[kind] = "forecast" ) )
+    MEASURE 'forecast_monthly_revenue'[Backtest MAPE] =
+        DIVIDE (
+            CALCULATE ( AVERAGE ( forecast_monthly_revenue[pct_error] ), KEEPFILTERS ( forecast_monthly_revenue[kind] = "backtest" ) ),
+            100
+        )
+    MEASURE 'forecast_model_metrics'[Model MAE] = SUM ( forecast_model_metrics[mae] )
+
+// Smoke test: one row per fiscal year
+EVALUATE
+    SUMMARIZECOLUMNS (
+        dim_date[fiscal_year],
+        "Net Revenue", [Net Revenue],
+        "Gross Margin %", [Gross Margin %],
+        "Discount Rate", [Discount Rate],
+        "Return Rate", [Return Rate]
+    )
+ORDER BY dim_date[fiscal_year]

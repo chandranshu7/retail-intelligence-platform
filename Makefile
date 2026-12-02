@@ -5,7 +5,7 @@ PY := .venv/bin/python
 DBT := .venv/bin/dbt
 DBT_ARGS := --project-dir dbt_project --profiles-dir dbt_project
 
-.PHONY: setup up down psql data dbt analysis test forecast all
+.PHONY: setup up down psql data dbt analysis bi-check test forecast all
 
 setup:
 	python3 -m venv .venv
@@ -34,4 +34,8 @@ analysis:
 test:     ; @echo "TODO: Phase 8"
 forecast:
 	$(PY) forecasting/forecast.py
+
+# Checks every field in bi/dashboard_spec.md and bi/measures.dax exists in the marts
+bi-check:
+	$(PY) bi/check_fields.py
 all: up data dbt test forecast

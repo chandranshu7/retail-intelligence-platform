@@ -21,6 +21,7 @@ make data    # generate seeded CSVs, then load them into the Postgres `raw` sche
 make dbt     # dbt build (models + tests) and dbt docs generate
 make analysis  # run the 8 SQL analyses in sql/analysis/ (insights: sql/analysis/README.md)
 make forecast  # backtest models and forecast next month into the `forecast` schema (see docs/forecasting.md)
+make bi-check  # verify every field in the Power BI spec exists in the marts (see bi/README.md)
 make psql    # open a psql shell
 ```
 Browse dbt docs: `.venv/bin/dbt docs serve --project-dir dbt_project --profiles-dir dbt_project`.

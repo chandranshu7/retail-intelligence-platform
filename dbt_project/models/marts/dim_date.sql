@@ -11,6 +11,7 @@ select
     to_char(d.date_day, 'YYYYMMDD')::int as date_key,
     d.date_day as date,
     extract(year from d.date_day)::int as year,
+    extract(year from d.date_day + interval '1 month')::int as fiscal_year,  -- Dec–Nov; FY2026 = Dec 2025–Nov 2026
     extract(quarter from d.date_day)::int as quarter,
     extract(month from d.date_day)::int as month,
     to_char(d.date_day, 'FMMonth') as month_name,

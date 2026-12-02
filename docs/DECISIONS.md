@@ -41,3 +41,7 @@
 | 37 | Models fixed up front (seasonal naive, two Ridge variants, alpha = 1.0); no tuning on test months | Grid search on the backtest | Tuning on the 12 test months would make the reported metrics optimistic |
 | 38 | Forecast outputs in their own schema `forecast` (`monthly_revenue`, `model_metrics`), replaced on each run | Write into `marts` | dbt owns `marts`; a separate writer stays separate |
 | 39 | Forecast-month promotions projected from last year's campaigns, skipping families already present that year | Assume no promotions | Campaigns recur yearly; without the skip, Black Friday 2025 shifted a year would create a phantom Dec 1, 2026 promo day |
+| 40 | `dim_date.fiscal_year` (Dec–Nov) added to the mart | Calculated column in Power BI | Analyses and dashboard both use fiscal years; one definition in SQL |
+| 41 | Measures delivered as one DAX query file (`DEFINE MEASURE` + `EVALUATE` smoke test) for DAX query view "Update model with changes" | One measure per file; Tabular Editor script | Microsoft-documented way to add many measures at once in Power BI Desktop; the smoke test validates them on paste |
+| 42 | Forecast tables not related to `dim_date` | Extend dim_date into the future | The forecast month sits past the extract date; extending dim_date would add future dates to every other visual |
+| 43 | `bi/check_fields.py` validates column and measure references against `information_schema` (`make bi-check`) | Manual review | The Phase 7 requirement is that every spec field exists; DAX syntax itself can only be validated inside Power BI |

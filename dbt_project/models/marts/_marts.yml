@@ -8,6 +8,9 @@ models:
     columns:
       - name: date_key
         data_tests: [unique, not_null]
+      - name: fiscal_year
+        description: Fiscal year, December–November (FY2026 = Dec 2025 – Nov 2026).
+        data_tests: [not_null]
       - name: day_of_week
         description: ISO day of week, 1 = Monday … 7 = Sunday.
       - name: holiday_name
