@@ -21,3 +21,7 @@
 | 17 | Dirty records logged in `dirty_records.csv` | No log | Lets Phase 4 prove exactly which bad records tests caught |
 | 18 | Python venv `.venv` via `make setup` | Conda / system Python | Stdlib tool, no extra installer |
 | 19 | Returned units go back into stock (same store, end of return week); snapshot gets `units_returned` | Not restocked (inspection/refurb) | Product owner decision: returns are resellable stock |
+| 20 | Raw tables are all `TEXT` columns | Typed raw tables | Dirty values (e.g. `2024-02-30`) must land in raw so dbt tests can catch them; typing happens in staging |
+| 21 | Reload = `CREATE IF NOT EXISTS` + `TRUNCATE` + `COPY`, one transaction | `DROP TABLE` + recreate; pandas `to_sql` | Rerun-safe without breaking dbt views that depend on raw; atomic; COPY is fast |
+| 22 | `psycopg` 3 as the Postgres driver | SQLAlchemy + pandas | Smallest dependency that does COPY; no ORM needed |
+| 23 | `dirty_records` also loaded into raw | Keep it as a CSV only | Lets Phase 4 join test failures to the injected-issue log in SQL |

@@ -20,7 +20,7 @@ psql:
 
 data:
 	$(PY) data_generation/generate.py
-	@echo "TODO: Phase 3 load into Postgres"
+	$(PY) etl/load_raw.py
 dbt:      ; @echo "TODO: Phase 4"
 test:     ; @echo "TODO: Phase 8"
 forecast: ; @echo "TODO: Phase 6"
