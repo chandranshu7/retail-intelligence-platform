@@ -32,5 +32,6 @@ analysis:
 	@for f in sql/analysis/*.sql; do echo "=== $$f"; docker compose exec -T postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -P pager=off -v ON_ERROR_STOP=1 < $$f || exit 1; done
 
 test:     ; @echo "TODO: Phase 8"
-forecast: ; @echo "TODO: Phase 6"
+forecast:
+	$(PY) forecasting/forecast.py
 all: up data dbt test forecast
