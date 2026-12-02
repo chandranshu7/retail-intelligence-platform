@@ -136,12 +136,17 @@ erDiagram
 | **Discount rate** | `discount_amount / gross_sales`. Must be between 0 and 1. |
 | **Return rate** | `units returned / units sold` (same period, by sale date) |
 | **Sell-through %** | `units_sold / (opening units_on_hand + units_received + units_returned)` over the period |
-| **Days of cover** | `units_on_hand / avg daily units sold over the trailing 90 days`. 90 days because luxury SKUs sell slowly and shorter windows are noisy. Null when there were no sales in the window. |
+| **Days of cover** | `units_on_hand / (units sold over the last 182 days ÷ 182)`, per SKU × store, at the latest weekly snapshot. Null when nothing sold in the window. Revised from 90 days in Phase 5 (DECISIONS #31). |
 | **Stock-out** | `units_on_hand = 0` at the snapshot |
-| **Reorder flag** | `days_of_cover < lead_time_days + 14` (14-day safety buffer) |
-| **Overstock flag** | `days_of_cover > 180` |
+| **Reorder flag** | `days_of_cover < lead_time_days`: stock runs out before a new order could arrive. Revised in Phase 5 (DECISIONS #31). |
+| **Stock-out with demand** | `units_on_hand = 0` and the item sold in the last 182 days |
+| **Overstock flag** | `days_of_cover > 365`, or stock on hand with no sale in 182 days (dead stock). Revised in Phase 5 (DECISIONS #31). |
+| **Demand trend** | units sold in the last 180 days ÷ the prior 180 days − 1 |
+| **Underperformer** | Not launched in the last 360 days, and either declining (≥ 5 units in the prior 180 days and trend ≤ −30%) or 26-week sell-through in the bottom 20% of its brand tier |
+| **Break-even lift** | `discount_amount / gross_margin` for a campaign's lines: extra volume needed to recover the margin given away |
+| **Volume lift / incremental margin** | Difference-in-differences: treated product segments vs. all other segments, 28-day pre-window vs. campaign window. Flagged low-confidence when the control group sold < 100 units in either window. |
 
-The reorder and overstock thresholds are starting assumptions. They will be revisited against the generated data in Phase 5.
+Thresholds were checked against the data distribution in Phase 5. See DECISIONS #31–#34 for what changed and why.
 
 ## Physical layout (dbt)
 
@@ -150,7 +155,7 @@ The reorder and overstock thresholds are starting assumptions. They will be revi
 | `raw` | `etl/load_raw.py` | tables (all TEXT) | Source values as loaded, including dirty records |
 | `staging` | `dbt_project/models/staging` | views | Typed and cleaned `stg_*` models, plus `dq_rejected_records` (the quarantine audit trail) |
 | `intermediate` | `dbt_project/models/intermediate` | views | `int_sales_lines` (line metrics), `int_customer_first_purchase` |
-| `marts` | `dbt_project/models/marts` | tables | The star schema above, which is what Power BI connects to |
+| `marts` | `dbt_project/models/marts` | tables | The star schema above, plus `kpi_*` marts (`models/marts/kpi`), which is what Power BI connects to |
 | `dq_audit` | dbt `--store-failures` | tables | Rows that failed each dbt test |
 
 Data-quality policy: see DECISIONS.md #25. Every injected dirty record is matched to the dbt test that caught it in the Phase 4 verification.

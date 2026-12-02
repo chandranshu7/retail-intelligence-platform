@@ -1,0 +1,93 @@
+version: 2
+
+# KPI marts built on the star schema. Definitions and thresholds: docs/data_model.md.
+
+models:
+  - name: kpi_sales_monthly
+    description: >
+      Revenue and margin by month × SKU, with brand/category attributes for roll-ups. Returns are
+      counted in the month they happen; returned units are restocked so their cost is added back
+      (gross_margin_after_returns = gross_margin − refund_amount + cogs_returned).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "month_start || '-' || sku"
+    columns:
+      - name: month_start
+        data_tests: [not_null]
+      - name: sku
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: sku}
+      - name: gross_margin_pct
+        description: gross_margin / net_revenue (null when no sales that month).
+      - name: discount_rate
+        description: discount_amount / gross_sales.
+
+  - name: kpi_discount_campaign_impact
+    description: >
+      One row per campaign. lost_revenue_to_discount = discount given. break_even_lift = extra volume
+      needed to recover the discount's margin. volume_lift and incremental_gross_margin are
+      difference-in-differences estimates (treated product segments vs. all other segments, 28-day
+      pre-window vs. campaign window); trust them only when is_low_confidence is false.
+    columns:
+      - name: campaign_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_discount_campaign'), field: campaign_id}
+      - name: break_even_lift
+        description: discount_amount / gross_margin of the campaign's lines.
+      - name: control_ratio
+        description: Control-group daily units during ÷ before the campaign (seasonality adjustment).
+      - name: is_low_confidence
+        description: True when the control group sold < 100 units in either window.
+      - name: volume_lift
+        description: Actual treated units ÷ expected units without the campaign − 1.
+      - name: incremental_gross_margin
+        description: Actual treated gross margin − expected treated gross margin without the campaign.
+
+  - name: kpi_product_performance
+    description: >
+      One row per SKU as of the extract date: last-365-day results, 180-day demand trend, 26-week
+      sell-through, return rate, stock, and underperformer flags. New products (launched in the
+      last 360 days) are never flagged.
+    columns:
+      - name: sku
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: sku}
+      - name: demand_trend_pct
+        description: Units sold in the last 180 days ÷ the prior 180 days − 1.
+      - name: sell_through_26w
+        description: Units sold ÷ (opening stock + received + returned) over the last 26 weeks, all stores.
+      - name: is_declining
+        description: ≥ 5 units sold in the prior 180 days and demand down ≥ 30%.
+      - name: is_low_sell_through
+        description: 26-week sell-through in the bottom 20% of its brand tier (relative, so ~20% of each tier).
+      - name: is_underperformer
+        data_tests: [not_null]
+
+  - name: kpi_inventory_status
+    description: >
+      Latest weekly stock per SKU × store with days of cover (on hand ÷ average daily units sold over
+      182 days) and reorder / overstock / stock-out flags.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "sku || '-' || store_id"
+    columns:
+      - name: days_of_cover
+        description: Null when nothing sold in the last 182 days.
+      - name: is_reorder
+        description: days_of_cover < lead_time_days (stock runs out before a new order could arrive).
+        data_tests: [not_null]
+      - name: is_overstock
+        description: days_of_cover > 365, or stock on hand with no sale in 182 days.
+        data_tests: [not_null]
+      - name: is_stockout_with_demand
+        description: Nothing on hand, but the item sold in the last 182 days.

@@ -19,6 +19,7 @@ make setup   # create .venv and install pinned Python deps
 make up      # start Postgres 16 (host port 5433)
 make data    # generate seeded CSVs, then load them into the Postgres `raw` schema (rerun-safe)
 make dbt     # dbt build (models + tests) and dbt docs generate
+make analysis  # run the 8 SQL analyses in sql/analysis/ (insights: sql/analysis/README.md)
 make psql    # open a psql shell
 ```
 Browse dbt docs: `.venv/bin/dbt docs serve --project-dir dbt_project --profiles-dir dbt_project`.

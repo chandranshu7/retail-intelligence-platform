@@ -5,7 +5,7 @@ PY := .venv/bin/python
 DBT := .venv/bin/dbt
 DBT_ARGS := --project-dir dbt_project --profiles-dir dbt_project
 
-.PHONY: setup up down psql data dbt test forecast all
+.PHONY: setup up down psql data dbt analysis test forecast all
 
 setup:
 	python3 -m venv .venv
@@ -26,6 +26,10 @@ data:
 dbt:
 	$(DBT) build $(DBT_ARGS)
 	$(DBT) docs generate $(DBT_ARGS)
+
+# Runs every analysis query inside the Postgres container (no local psql needed)
+analysis:
+	@for f in sql/analysis/*.sql; do echo "=== $$f"; docker compose exec -T postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -P pager=off -v ON_ERROR_STOP=1 < $$f || exit 1; done
 
 test:     ; @echo "TODO: Phase 8"
 forecast: ; @echo "TODO: Phase 6"
