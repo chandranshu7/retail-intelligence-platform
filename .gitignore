@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+data_generation/output/
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+logs/
+.DS_Store
+*.pbix
