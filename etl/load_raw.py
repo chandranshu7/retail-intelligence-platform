@@ -46,6 +46,12 @@ def csv_row_count(path, expected_cols):
         return sum(1 for _ in reader)
 
 
+def conn_args():
+    env = os.environ
+    return dict(host=env.get("POSTGRES_HOST", "localhost"), port=env.get("POSTGRES_PORT", "5433"),
+                user=env["POSTGRES_USER"], password=env["POSTGRES_PASSWORD"], dbname=env["POSTGRES_DB"])
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
@@ -55,10 +61,7 @@ def main():
         return 1
     log.info("CSV headers OK for %d files", len(counts))
 
-    env = os.environ
-    conn_args = dict(host=env.get("POSTGRES_HOST", "localhost"), port=env.get("POSTGRES_PORT", "5433"),
-                     user=env["POSTGRES_USER"], password=env["POSTGRES_PASSWORD"], dbname=env["POSTGRES_DB"])
-    with psycopg.connect(**conn_args) as conn:  # commits on success, rolls back on any exception
+    with psycopg.connect(**conn_args()) as conn:  # commits on success, rolls back on any exception
         conn.execute("CREATE SCHEMA IF NOT EXISTS raw")
         for table, cols in EXPECTED.items():
             ident = sql.Identifier("raw", table)

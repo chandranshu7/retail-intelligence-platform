@@ -13,6 +13,12 @@ End-to-end analytics platform for a fictional luxury watch & jewellery retailer 
 Python 3.11+, Pandas, PostgreSQL 16, dbt-core + dbt-postgres, scikit-learn, Docker Compose, GitHub Actions, pytest. BI: Power BI.
 
 ## How to run
+One command from a clean clone (needs Docker and Python 3.11+):
+```bash
+cp .env.example .env
+make all     # setup, up, data, dbt, test, forecast
+```
+Or step by step:
 ```bash
 cp .env.example .env
 make setup   # create .venv and install pinned Python deps
@@ -22,10 +28,11 @@ make dbt     # dbt build (models + tests) and dbt docs generate
 make analysis  # run the 8 SQL analyses in sql/analysis/ (insights: sql/analysis/README.md)
 make forecast  # backtest models and forecast next month into the `forecast` schema (see docs/forecasting.md)
 make bi-check  # verify every field in the Power BI spec exists in the marts (see bi/README.md)
+make test    # pytest: generator determinism/schema, ETL idempotency and rollback, forecast metrics (needs `make up` and `make data`)
 make psql    # open a psql shell
 ```
 Browse dbt docs: `.venv/bin/dbt docs serve --project-dir dbt_project --profiles-dir dbt_project`.
-TODO: `make test` (Phase 8).
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `make all` on every push and pull request.
 Data generation assumptions: [docs/data_generation.md](docs/data_generation.md).
 
 ## Architecture

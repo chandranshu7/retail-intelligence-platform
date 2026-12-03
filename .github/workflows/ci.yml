@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Same commands as a local clean clone: Postgres 16 via docker compose, then
+      # setup -> up -> data (generate + load raw) -> dbt build -> pytest -> forecast
+      - name: Configure (example credentials, CI only)
+        run: cp .env.example .env
+      - name: make all
+        run: make all
+      - name: Stop Postgres
+        if: always()
+        run: docker compose down -v
